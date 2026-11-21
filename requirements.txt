@@ -3,6 +3,7 @@ numpy
 scipy
 pandas
 matplotlib
+pytest
 torch==2.5.1
 sentence-transformers<4
 transformers<4.50

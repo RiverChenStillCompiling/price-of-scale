@@ -1,19 +1,20 @@
 """Summary of the chronological evaluation: interruptions per opening turn and hit rates of the question cues.
-Usage: python temporal_table.py trials_full.csv out_prefix temporal_*.csv"""
-import sys, zlib
+Usage: python temporal_table.py trials_full.csv cal.json out_prefix temporal_*.csv"""
+import sys, zlib, json, math
 import numpy as np, pandas as pd
 
-cal_csv, out, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+cal_csv, cal_json, out, files = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
 ALPHA = 0.05
+cal_store = json.load(open(cal_json))  # thresholds tuned with the replay's own scoring (temporal_cal.py)
 t = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 cal = pd.read_csv(cal_csv, keep_default_na=False)
 cal = cal[(cal.qid.map(lambda q: zlib.crc32(str(q).encode()) % 2) == 0) & (cal.kind == "null")]
-for c in ("max_sem_sim", "max_lex_sim"):
-    cal[c] = pd.to_numeric(cal[c])
-tc = np.quantile(cal[cal.N == 8].max_sem_sim, 1 - ALPHA)
-tl = np.quantile(cal[cal.N == 8].max_lex_sim, 1 - ALPHA)
+tc = np.quantile(pd.to_numeric(cal[cal.N == 8].max_sem_sim), 1 - ALPHA)
+tl = cal_store["tau_lex"]
+TAU_Z = {int(k): v for k, v in cal_store["tau_z"].items()}
+tau_z = t.N.map(lambda n: TAU_Z[min(TAU_Z, key=lambda x: abs(math.log(max(n, 1) / x)))])
 fire = {"fixed cosine": t.max_sem >= tc, "fixed tf-idf": t.max_lex >= tl, "recall-v1": t.v1_z >= t.v1_thr,
-        "z-score, transferred": t.v1_z >= t.tau_z, "EVT tail": t.evt == 1, "cue-swap": t.swap_p <= ALPHA}
+        "z-score, transferred": t.v1_z >= tau_z, "EVT tail": t.evt == 1, "cue-swap": t.swap_p <= ALPHA}
 top = {"fixed cosine": "sem_top_ev", "fixed tf-idf": "lex_top_ev", "recall-v1": "v1_top_ev",
        "z-score, transferred": "v1_top_ev", "cue-swap": "v1_top_ev"}
 rng = np.random.default_rng(0)

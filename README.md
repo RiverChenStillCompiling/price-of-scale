@@ -7,9 +7,11 @@ An assistant that brings up a memory without being asked decides at every turn w
 worth an interruption. The paper shows that this is a multiple-testing problem whose difficulty grows with the size
 `N` of the store: a gate that keeps its false-alarm rate at `alpha` works at a per-item false-positive rate of about
 `-ln(1 - alpha) / N`, so its hit rate falls with `N` as the single-comparison ROC curve dictates. It also gives a cue-swap conformal gate
-whose threshold needs no labels and which has a finite-sample false-alarm guarantee under exchangeability.
+whose threshold needs no labels and which has a finite-sample false-alarm guarantee under exchangeability, and a bound
+for every gate: if the relevant memory is equally likely to be any of the `N`, a gate at false-alarm rate `alpha` hits at
+most `alpha + sqrt(alpha (1 - alpha) chi^2 / N)`, whatever it reads and however it decides.
 
-The results here follow version 2 of the paper, in which the background sample that standardises the scores is drawn
+The results here follow version 4 of the paper, in which the background sample that standardises the scores is drawn
 from the user's whole history outside the store. `results/pool_background/` holds the same runs with the background
 drawn from the labelled null pool, the protocol of version 1.
 
@@ -23,7 +25,7 @@ drawn from the labelled null pool, the protocol of version 1.
 | `reproduce.sh` | runs every experiment in the paper in order |
 | `data/implicit_cues_longmemeval_m.json` | 385 implicit cues: first-person messages written for LongMemEval questions that do not ask about the memory or contain the answer |
 | `data/annotation/` | 270 annotated items (240 false alarms, 30 evidence turns) with labels from one human and two LLM annotators, and the guideline |
-| `results/` | per setting: gate tables (`gates.csv`), null-maximum growth fits (`summary.json`) and theory checks; `matched_fa/` scorer components at matched false alarms; `intervals/` cluster-bootstrap intervals and quantile growth fits; `theory/` out-of-sample prediction and simulation; `ablation/` cue-swap parameters and latency; `llm/` LLM-judge outputs; `pool_background/` the null-pool background; `chronological/` the chronological replay; `sensitivity/` stores with several relevant memories; `triggerbench/` TriggerBench; `cross_encoder/` the reranker gate |
+| `results/` | per setting: gate tables (`gates.csv`), null-maximum growth fits (`summary.json`) and theory checks; `matched_fa/` scorer components at matched false alarms; `intervals/` cluster-bootstrap intervals and quantile growth fits; `theory/` out-of-sample prediction and simulation; `anygate_sim.txt` the binormal check of the bound for every gate (Table 8); `ablation/` cue-swap parameters; `llm/` LLM-judge outputs; `pool_background/` the null-pool background; `chronological/` the chronological replay, its null check, thresholds, latency and reference asymmetry; `sensitivity/` stores with several relevant memories; `triggerbench/` TriggerBench; `cross_encoder/` the reranker gate |
 | `figures/` | the figures of the paper and the data of Table 2 |
 
 ## Using the gates
@@ -38,7 +40,9 @@ history = store + background
 cues = [current_message] + past_messages            # K = len(past_messages), at least 1/alpha - 1
 lex, shared = TfidfScorer(history).scores(cues, history)
 sem = embed(cues) @ embed(history).T                 # cosine of normalised embeddings
-speak, index, p = cue_swap_gate(lex, sem, shared, n_store=len(store), alpha=0.05)
+# a past message in the store matches itself, so each row leaves out that message's own session
+exclude = np.array([[s == t for t in history_sessions] for s in [None] + past_sessions])
+speak, index, p = cue_swap_gate(lex, sem, shared, n_store=len(store), alpha=0.05, exclude=exclude)
 if speak:
     bring_up(store[index])
 ```

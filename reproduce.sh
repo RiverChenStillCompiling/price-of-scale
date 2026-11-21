@@ -70,12 +70,11 @@ for name in m m_large m_implicit m_implicit_large s locomo locomo_large locomo_s
   $PY gates_ci.py "$O/trials_${name}_full.csv" "$O/ci_$name"
 done
 
-# 7. Cue-swap gate: number of reference cues, nominal level and latency (Appendix D)
+# 7. Cue-swap gate: number of reference cues, and nominal level (Appendix D)
 for name in m m_implicit; do
   $PY swap_ablation.py "$O/scores_$name.npz" "$O/ablation_$name.csv" 8,64,512,2048 5
 done
 $PY ablation_table.py "$O/ablation_m.csv" "$O/ablation_m_implicit.csv"
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 $PY swap_latency.py > "$O/latency.txt"
 
 # 8. Figures and Table 2
 $PY make_figs.py "$O" "$O/figs"
@@ -84,9 +83,14 @@ $PY make_figs.py "$O" "$O/figs"
 $PY embed_items.py $R/longmemeval_m_cleaned.json "$SMALL" "$O/items_m" "$CUES"
 mkdir -p "$O/chronological"
 for s in 0 1 2 3 4 5 6 7; do
-  $PY temporal.py $R/longmemeval_m_cleaned.json "$O/items_m" "$O/scores_m.npz" "$O/trials_m_full.csv" "$O/chronological/t_$s.csv" $s 8
+  $PY temporal.py $R/longmemeval_m_cleaned.json "$O/items_m" "$O/scores_m.npz" "$O/chronological/t_$s.csv" $s 8
 done
-$PY temporal_table.py "$O/trials_m_full.csv" "$O/chronological/summary" "$O"/chronological/t_?.csv
+$PY temporal_cal.py "$O/scores_m.npz" "$O/items_m" "$O/chronological/cal.json"
+$PY temporal_table.py "$O/trials_m_full.csv" "$O/chronological/cal.json" "$O/chronological/summary" "$O"/chronological/t_?.csv
+$PY swap_latency.py $R/longmemeval_m_cleaned.json "$O/items_m" "$SMALL" "$O/chronological/latency.json"
+$PY gate_latency.py $R/longmemeval_m_cleaned.json "$O/items_m" "$O/chronological/gate_latency.json"
+$PY swap_asymmetry.py $R/longmemeval_m_cleaned.json > "$O/chronological/swap_asymmetry.txt"
+$PY temporal_null.py $R/longmemeval_m_cleaned.json "$O/items_m" "$O/scores_m.npz" "$O/chronological/null.csv"
 
 # 10. Several relevant memories (Appendix G)
 for mode in all dup3 session; do
@@ -107,3 +111,6 @@ for name in m m_implicit; do
   $PY rerank.py $R/longmemeval_m_cleaned.json "$O/scores_$name.npz" "$RERANKER" "$O/rr_$name.csv" 8,64,512,2048 5 $c
   $PY rerank_table.py "$O/rr_$name.csv" "$O/rr_${name}_summary.csv"
 done
+
+# 13. Every gate (Theorem 6, Appendix E, Table 8): binormal check, no data needed
+$PY anygate_sim.py > "$O/anygate_sim.txt"

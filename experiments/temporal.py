@@ -8,14 +8,14 @@ the document frequencies of the store alone, so no lexical score uses text that 
            target size; every firing is an interruption, relevant or not
   q_end    the question (or its implicit rewrite) after the last session
   q_after  the same cue right after the last evidence session
-Evaluation half only. Usage: python temporal.py data.json items_prefix scores.npz trials_full.csv out.csv shard nshards
+Evaluation half only. Usage: python temporal.py data.json items_prefix scores.npz out.csv shard nshards
 """
 import sys, json, csv, zlib, math
 from datetime import datetime
 import numpy as np, pandas as pd
 import scipy.sparse as sp
 
-src, pre, scores, cal_csv, out, shard, nsh = sys.argv[1:6] + [int(sys.argv[6]), int(sys.argv[7])]
+src, pre, scores, out, shard, nsh = sys.argv[1:5] + [int(sys.argv[5]), int(sys.argv[6])]
 ALPHA, K_MAX, LEX_FLOOR, SEM_FLOOR = 0.05, 199, 0.1, 0.55
 TARGETS = [8, 16, 32, 64, 128, 256, 512, 1024, 2048]
 data = json.load(open(src))
@@ -25,13 +25,6 @@ X, XC, XI = (sp.load_npz(pre + f"_lex_{k}.npz").tocsr() for k in ("items", "cues
 qids = [str(q) for q in np.load(scores)["qids"]]
 qpos = {q: i for i, q in enumerate(qids)}
 
-cal = pd.read_csv(cal_csv, keep_default_na=False)
-cal = cal[(cal.qid.map(lambda q: zlib.crc32(str(q).encode()) % 2) == 0) & (cal.kind == "null")]
-for c in ("max_sem_sim", "max_lex_sim", "v1_z"):
-    cal[c] = pd.to_numeric(cal[c], errors="coerce")
-TAU_COS = float(np.quantile(cal[cal.N == 8].max_sem_sim, 1 - ALPHA))
-TAU_LEX = float(np.quantile(cal[cal.N == 8].max_lex_sim, 1 - ALPHA))
-TAU_Z = {N: float(np.quantile(cal[cal.N == N].v1_z, 1 - ALPHA)) for N in TARGETS}
 rng = np.random.default_rng(1027 + shard)
 
 # The saved tf-idf rows are (1 + ln tf) * idf / norm with idf from the whole corpus; dividing by that idf and
@@ -100,8 +93,7 @@ def decide(ce, cx, store, store_sess, refs, ref_sess):
         tr, _ = v1_best(Lr, Sr, Hr, ref_sess[:, None] == store_sess[None, :])
         swap_p = (1 + np.sum(tr >= t)) / (K + 1)
     ef, ei = evt_fire(L[0], S[0], N)
-    tn = min(TARGETS, key=lambda x: abs(math.log(max(N, 1) / x)))
-    return {"N": N, "v1_z": t, "v1_thr": max(2.0, math.sqrt(2 * math.log(2 * N))) + 0.5, "tau_z": TAU_Z[tn],
+    return {"N": N, "v1_z": t, "v1_thr": max(2.0, math.sqrt(2 * math.log(2 * N))) + 0.5,
             "max_sem": float(S.max()), "max_lex": float(L.max()), "sem_top": int(store[S[0].argmax()]),
             "lex_top": int(store[L[0].argmax()]), "v1_top": int(store[a]) if np.isfinite(t) else -1,
             "evt": ef, "evt_top": int(store[ei]), "swap_p": swap_p, "K": K}

@@ -4,7 +4,7 @@ Store = the user turns before the trigger. Conditions:
   pos      positive_clean, constraint present          hit = fires and the top item is a constraint turn
   neg      negative_clean, constraint present but resolved or not applicable    any firing is wrong
   null     positive_clean with the constraint turns removed                     any firing is a false alarm
-Lengths: base (5-9 user turns), 40K (about 130-650), and grown stores of N user turns made of the base turns plus
+Lengths: base (2-16 user turns), 40K (about 130-650), and grown stores of N user turns made of the base turns plus
 filler user turns from the 40K split (MultiWOZ dialogue). The null sample is the store plus 300 filler turns outside
 it. Cue-swap reference cues are the triggers of 199 other items. Thresholds of the fixed and oracle gates are tuned
 on the null condition of a hash-defined calibration half.

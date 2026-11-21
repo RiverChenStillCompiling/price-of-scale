@@ -43,3 +43,20 @@ def test_evt_tied_channel_does_not_silence_the_other():
     speak, idx = evt_gate(np.zeros(308), sem, 8)
     assert speak and idx == 3
     assert evt_gate(np.zeros(8), np.linspace(0.2, 0.4, 8), 8) == (False, 0)
+
+
+def test_cue_swap_excludes_reference_sessions():
+    """Past messages stored in S match themselves: unmasked the gate goes silent, masked it finds the memory."""
+    rng = np.random.default_rng(0)
+    n_store, K = 300, 99
+    sem = rng.normal(0.5, 0.02, (K + 1, n_store))
+    sem[0, 7] = 0.95
+    refs = rng.choice(np.delete(np.arange(n_store), 7), K, replace=False)
+    sem[np.arange(1, K + 1), refs] = 1.0
+    lex, shared = np.zeros_like(sem), np.zeros_like(sem, dtype=int)
+    assert cue_swap_gate(lex, sem, shared, n_store)[0] is False
+    exclude = np.zeros_like(sem, dtype=bool)
+    exclude[np.arange(1, K + 1), refs] = True
+    speak, idx, p = cue_swap_gate(lex, sem, shared, n_store, exclude=exclude)
+    assert speak and idx == 7 and p == 0.01
+

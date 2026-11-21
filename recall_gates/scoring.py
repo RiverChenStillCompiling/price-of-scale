@@ -4,6 +4,7 @@ import re
 from collections import Counter
 
 import numpy as np
+import scipy.sparse as sp
 
 LATIN = re.compile(r"[a-z][a-z0-9_+#.-]*[a-z0-9]|[0-9]{3,}")
 CJK_RUN = re.compile(r"[㐀-鿿豈-﫿]+")
@@ -31,14 +32,24 @@ class TfidfScorer:
         norm = math.sqrt(sum(w * w for w in vec.values())) or 1.0
         return {t: w / norm for t, w in vec.items()}
 
+    def matrix(self, texts, vocab):
+        """Weight vectors as (row, column, value) triplets, one row per text; vocab maps terms to columns and grows as needed."""
+        rows, cols, vals = [], [], []
+        for r, text in enumerate(texts):
+            vec = self.vector(text)
+            for t, w in vec.items():
+                rows.append(r); cols.append(vocab.setdefault(t, len(vocab))); vals.append(w)
+        return rows, cols, vals
+
     def scores(self, cues, items):
         """Return (cosine, shared-term count), each shaped (len(cues), len(items))."""
-        cv, iv = [self.vector(c) for c in cues], [self.vector(i) for i in items]
-        sim = np.zeros((len(cv), len(iv)), np.float32)
-        shared = np.zeros((len(cv), len(iv)), np.int16)
-        for a, q in enumerate(cv):
-            for b, v in enumerate(iv):
-                common = q.keys() & v.keys()
-                sim[a, b] = sum(q[t] * v[t] for t in common)
-                shared[a, b] = len(common)
+        vocab = {}
+        cq, ci = self.matrix(cues, vocab), self.matrix(items, vocab)
+        shape = lambda n: (n, len(vocab))
+        q = sp.csr_matrix((cq[2], (cq[0], cq[1])), shape=shape(len(cues)), dtype=np.float64)
+        v = sp.csr_matrix((ci[2], (ci[0], ci[1])), shape=shape(len(items)), dtype=np.float64)
+        qb, vb = q.copy(), v.copy()
+        qb.data[:] = 1; vb.data[:] = 1
+        sim = (q @ v.T).toarray().astype(np.float32)
+        shared = (qb @ vb.T).toarray().astype(np.int16)
         return sim, shared
