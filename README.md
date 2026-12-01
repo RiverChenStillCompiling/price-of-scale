@@ -27,6 +27,7 @@ drawn from the labelled null pool, the protocol of version 1.
 | `data/annotation/` | 270 annotated items (240 false alarms, 30 evidence turns) with labels from one human and two LLM annotators, and the guideline |
 | `results/` | per setting: gate tables (`gates.csv`), null-maximum growth fits (`summary.json`) and theory checks; `matched_fa/` scorer components at matched false alarms; `intervals/` cluster-bootstrap intervals and quantile growth fits; `theory/` out-of-sample prediction and simulation; `anygate_sim.txt` the binormal check of the bound for every gate (Table 8); `ablation/` cue-swap parameters; `llm/` LLM-judge outputs; `pool_background/` the null-pool background; `chronological/` the chronological replay, its null check, thresholds, latency and reference asymmetry; `sensitivity/` stores with several relevant memories; `triggerbench/` TriggerBench; `cross_encoder/` the reranker gate |
 | `figures/` | the figures of the paper and the data of Table 2 |
+| `data/deployment/` | numeric tables of the deployed recall layer (no text): `deploy_decisions.csv`, every gate decision with its conversation index, store size and whether the gate fired; `deploy_events.csv`, the 195 memories brought up and 300 sampled near misses with score, threshold and usefulness label |
 
 ## Using the gates
 
@@ -65,6 +66,12 @@ if speak:
    ```bash
    SMALL=... LARGE=... Q7=... Q14=... RERANKER=... PY_LLM=... ./reproduce.sh
    ```
+
+The deployment statistics (firing rates by store size, usefulness of the memories brought up and of the near misses, with bootstrap intervals over conversations) come from the published tables:
+
+```bash
+python experiments/deployment.py data/deployment
+```
 
 All runs in the paper used one RTX 3090. Scoring LongMemEval-M takes about 4 minutes with bge-small and 15 with
 bge-large; the replays are CPU-bound and take minutes to tens of minutes each; the LLM judges take 7 to 25 minutes
